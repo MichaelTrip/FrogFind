@@ -87,7 +87,7 @@ trusted base URL and enable JSON under `search.formats`.
 The shared HTTP client validates DNS addresses and each redirect, pins the
 connection to a public address, verifies TLS certificates and limits response
 sizes. Articles and downloads are limited to 8 MB, images to 8 MB and 12
-megapixels. Only JPEG and PNG are decoded for vintage browsers. The data
+megapixels. JPEG, PNG, GIF, WebP, AVIF and BMP images are resized proportionally and served as JPEG or PNG. Inline images fit within 160 × 120 pixels, and the image viewer fits within 300 × 200 pixels. Wikipedia articles retain headings, tables, infoboxes and captions. The data
 directory must remain private. SQLite and the search lock are intended for
 a single container with a local persistent volume.
 
@@ -119,7 +119,7 @@ has permission to pull them.
 
 ## Local development
 
-PHP 8.5 or newer (8.x) with cURL, DOM, GD (JPEG and PNG), mbstring, PDO
+PHP 8.5 or newer (8.x) with cURL, DOM, GD (JPEG, PNG, WebP and AVIF), mbstring, PDO
 SQLite, URI and Composer is required. Install dependencies and serve the
 `public/` directory, which retains the original public URLs.
 

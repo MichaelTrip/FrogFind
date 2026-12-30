@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 require dirname(__DIR__).'/vendor/autoload.php';
 
-use fivefilters\Readability\Readability;
+use FrogFind\ArticleReader;
 use FrogFind\App;
 use FrogFind\Html;
 use FrogFind\HttpClient;
@@ -27,10 +27,7 @@ try {
     if ($mime === 'text/plain') {
         $content = '<pre>'.Html::escape($response->body).'</pre>';
     } elseif (in_array($mime, ['text/html', 'application/xhtml+xml', ''], true)) {
-        $article = (new Readability(fixRelativeURLs: true, originalURL: $response->url, maxElemsToParse: 50000))->parse($response->body);
-        $title = $article->title ?: $title;
-        $content = $article->hasContent() ? Html::sanitize($article->content ?? '', $response->url, $options->inlineImages) : '<p>No readable article was found.</p>';
-        $images = $article->images;
+        [$title, $content, $images] = ArticleReader::read($response->body, $response->url, $options->inlineImages);
     } else {
         $filename = basename((string) parse_url($response->url, PHP_URL_PATH)) ?: 'download';
         $filename = preg_replace('/[^a-zA-Z0-9._-]/', '_', $filename) ?: 'download';

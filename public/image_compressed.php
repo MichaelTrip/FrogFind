@@ -18,7 +18,7 @@ try {
     if ($response->status < 200 || $response->status >= 300) {
         throw new RuntimeException('Upstream error');
     }
-    [$type, $image] = Image::resize($response->body);
+    [$type, $image] = Image::resize($response->body, ($_GET['size'] ?? '') === 'inline');
 } catch (Throwable) {
     Html::error('Image failed or is unsupported.', 502);
 }

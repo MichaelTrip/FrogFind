@@ -27,13 +27,43 @@ final class Html
         return $path.'?'.$parameter.'='.rawurlencode($value);
     }
 
-    public static function sanitize(string $html, string $base, bool $inlineImages = false): string
+    /** @param list<string> $images */
+    public static function sanitize(string $html, string $base, bool $inlineImages = false, array &$images = []): string
     {
         $document = HTMLDocument::createFromString($html, LIBXML_NOERROR, 'UTF-8');
-        return self::children($document->body, $base, $inlineImages);
+        return self::children($document->body, $base, $inlineImages, $images);
     }
 
-    private static function children(Node $node, string $base, bool $inlineImages): string
+    private static function imageSource(Element $image, string $base): ?string
+    {
+        $sources = [];
+        foreach (['data-src', 'data-original', 'data-lazy-src', 'src'] as $attribute) {
+            $sources[] = trim($image->getAttribute($attribute) ?? '');
+        }
+        foreach (['data-srcset', 'srcset'] as $attribute) {
+            $srcset = $image->getAttribute($attribute) ?? '';
+            if (str_starts_with(trim($srcset), 'data:')) {
+                continue;
+            }
+            foreach (explode(',', $srcset) as $candidate) {
+                $sources[] = preg_split('/\s+/', trim($candidate))[0] ?? '';
+            }
+        }
+        foreach ($sources as $source) {
+            if ($source === '' || str_starts_with($source, '#')) {
+                continue;
+            }
+            try {
+                return HttpClient::url($source, HttpClient::url($base))->toAsciiString();
+            } catch (RuntimeException) {
+                continue;
+            }
+        }
+        return null;
+    }
+
+    /** @param list<string> $images */
+    private static function children(Node $node, string $base, bool $inlineImages, array &$images): string
     {
         $html = '';
         foreach ($node->childNodes as $child) {
@@ -41,39 +71,70 @@ final class Html
                 $html .= self::escape(self::clean($child->textContent));
             } elseif ($child instanceof Element) {
                 $tag = strtolower($child->localName);
-                if (in_array($tag, ['script', 'style', 'iframe', 'object', 'embed', 'svg', 'math', 'template', 'form'], true)) {
+                if (in_array($tag, ['script', 'style', 'iframe', 'object', 'embed', 'svg', 'math', 'template', 'form'], true) || $child->hasAttribute('hidden')) {
                     continue;
                 }
-                $content = self::children($child, $base, $inlineImages);
+                if ($tag === 'img') {
+                    $src = self::imageSource($child, $base);
+                    if ($src === null) {
+                        $html .= self::escape($child->getAttribute('alt') ?? '');
+                        continue;
+                    }
+                    if (!in_array($src, $images, true)) {
+                        $images[] = $src;
+                    }
+                    if ($inlineImages) {
+                        $html .= '<a href="'.self::escape(self::link('/image.php', 'i', $src)).'"><img src="'.self::escape(self::link('/image_compressed.php', 'i', $src).'&size=inline').'" alt="'.self::escape($child->getAttribute('alt') ?? '').'"></a>';
+                    } else {
+                        $html .= '<a href="'.self::escape(self::link('/image.php', 'i', $src)).'">['.self::escape(($child->getAttribute('alt') ?: 'Image')).']</a>';
+                    }
+                    continue;
+                }
+                $content = self::children($child, $base, $inlineImages, $images);
+                $id = $child->getAttribute('id') ?: $child->getAttribute('name');
+                $anchor = $id !== null && $id !== '' ? '<a name="'.self::escape($id).'" id="'.self::escape($id).'"></a>' : '';
                 if ($tag === 'a') {
-                    if ($inlineImages && $child->querySelector('img') !== null) {
+                    $html .= $anchor;
+                    if ($child->querySelector('img') !== null) {
+                        $html .= $content;
+                        continue;
+                    }
+                    $href = $child->getAttribute('href') ?? '';
+                    if ($href === '') {
                         $html .= $content;
                         continue;
                     }
                     try {
-                        $href = HttpClient::url($child->getAttribute('href') ?? '', HttpClient::url($base));
-                        $html .= '<a href="'.self::escape(self::link('/read.php', 'a', $href->toAsciiString())).'">'.$content.'</a>';
+                        $target = str_starts_with($href, '#') ? $href : self::link('/read.php', 'a', HttpClient::url($href, HttpClient::url($base))->toAsciiString());
+                        $html .= '<a href="'.self::escape($target).'">'.$content.'</a>';
                     } catch (RuntimeException) {
                         $html .= $content;
                     }
-                } elseif ($tag === 'img' && $inlineImages) {
-                    try {
-                        $src = HttpClient::url($child->getAttribute('src') ?? '', HttpClient::url($base))->toAsciiString();
-                        $html .= '<a href="'.self::escape(self::link('/image.php', 'i', $src)).'"><img width="160" src="'.self::escape(self::link('/image_compressed.php', 'i', $src)).'" alt="'.self::escape($child->getAttribute('alt') ?? '').'"></a>';
-                    } catch (RuntimeException) {
-                        continue;
-                    }
-                } elseif ($tag === 'br') {
-                    $html .= '<br>';
-                } elseif (in_array($tag, ['ol', 'ul', 'li', 'p', 'small', 'b', 'strong', 'i', 'em', 'blockquote', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'pre'], true)) {
+                } elseif (in_array($tag, ['br', 'hr'], true)) {
+                    $html .= '<'.$tag.'>';
+                } elseif (in_array($tag, ['ol', 'ul', 'li', 'p', 'small', 'b', 'strong', 'i', 'em', 'blockquote', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'pre', 'div', 'section', 'figure', 'figcaption', 'table', 'caption', 'thead', 'tbody', 'tfoot', 'tr', 'td', 'th', 'dl', 'dt', 'dd', 'sup', 'sub', 'code'], true)) {
                     $tag = match ($tag) {
                         'strong' => 'b',
                         'em' => 'i',
+                        'section', 'figure' => 'div',
+                        'figcaption' => 'p',
                         default => $tag,
                     };
-                    $html .= '<'.$tag.'>'.$content.'</'.$tag.'>';
+                    $attributes = $tag === 'table' ? ' border="1" cellpadding="3" cellspacing="0"' : '';
+                    if (in_array($tag, ['td', 'th'], true)) {
+                        foreach (['colspan', 'rowspan'] as $attribute) {
+                            $value = filter_var($child->getAttribute($attribute), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 1000]]);
+                            if ($value !== false) {
+                                $attributes .= ' '.$attribute.'="'.$value.'"';
+                            }
+                        }
+                    }
+                    if ($id !== null && $id !== '') {
+                        $attributes .= ' id="'.self::escape($id).'"';
+                    }
+                    $html .= '<'.$tag.$attributes.'>'.$content.'</'.$tag.'>';
                 } else {
-                    $html .= $content;
+                    $html .= $anchor.$content;
                 }
             }
         }

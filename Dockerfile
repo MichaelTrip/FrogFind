@@ -1,7 +1,7 @@
 ARG PHP_VERSION=8.5
 FROM php:${PHP_VERSION}-apache AS base
-RUN apt-get update && apt-get install -y --no-install-recommends libpng-dev libjpeg62-turbo-dev libonig-dev unzip \
-    && docker-php-ext-configure gd --with-jpeg \
+RUN apt-get update && apt-get install -y --no-install-recommends libpng-dev libjpeg62-turbo-dev libwebp-dev libavif-dev libonig-dev unzip \
+    && docker-php-ext-configure gd --with-jpeg --with-webp --with-avif \
     && docker-php-ext-install -j"$(nproc)" gd \
     && if ! php -r 'exit(extension_loaded("mbstring") ? 0 : 1);'; then docker-php-ext-install -j"$(nproc)" mbstring; fi \
     && rm -rf /var/lib/apt/lists/*

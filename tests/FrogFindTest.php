@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use FrogFind\ArticleReader;
 use FrogFind\Config;
 use FrogFind\Html;
 use FrogFind\HttpClient;
@@ -203,6 +204,26 @@ final class FrogFindTest extends TestCase
         self::assertStringContainsString('/image_compressed.php?i=', $html);
     }
 
+    public function testWikipediaArticleAndImageSources(): void
+    {
+        $fixture = '<html><head><title>Frog - Wikipedia</title></head><body><h1 id="firstHeading">Frog</h1><div id="mw-content-text"><div class="mw-parser-output"><table class="infobox"><tr><th colspan="2">Frog</th></tr><tr><td><a href="/wiki/File:Frog.jpg"><img src="//upload.wikimedia.org/frog.jpg" width="220"></a></td><td>Amphibian</td></tr></table><p>Frogs live near water.<sup><a href="#cite_note-1">[1]</a></sup></p><h2 id="Habitat">Habitat<span class="mw-editsection">edit</span></h2><figure><img src="data:image/gif;base64,abc" data-src="/pond.png"><figcaption>A pond</figcaption></figure><img srcset="/small.jpg 1x, /large.jpg 2x"><ol><li id="cite_note-1">Reference</li></ol><div class="navbox">Navigation</div></div></div></body></html>';
+        [$title, $html, $images] = ArticleReader::read($fixture, 'https://en.wikipedia.org/wiki/Frog', true);
+        self::assertSame('Frog', $title);
+        self::assertSame(['https://upload.wikimedia.org/frog.jpg', 'https://en.wikipedia.org/pond.png', 'https://en.wikipedia.org/small.jpg'], $images);
+        self::assertStringContainsString('<table border="1"', $html);
+        self::assertStringContainsString('<th colspan="2">Frog</th>', $html);
+        self::assertStringContainsString('<h2 id="Habitat">Habitat</h2>', $html);
+        self::assertStringContainsString('<p>A pond</p>', $html);
+        self::assertStringContainsString('href="#cite_note-1"', $html);
+        self::assertStringContainsString('size=inline', $html);
+        self::assertStringNotContainsString('width="160"', $html);
+        self::assertStringNotContainsString('Navigation', $html);
+        [, $links, $linkedImages] = ArticleReader::read($fixture, 'https://en.wikipedia.org/wiki/Frog', false);
+        self::assertSame($images, $linkedImages);
+        self::assertStringContainsString('/image.php?i=', $links);
+        self::assertStringNotContainsString('<img', $links);
+    }
+
     public function testArticleAndImage(): void
     {
         $article = (new fivefilters\Readability\Readability(fixRelativeURLs: true, originalURL: 'https://example.com/path/article'))->parse('<html><head><title>Test article</title></head><body><article><h1>Test article</h1><p>'.str_repeat('This is a paragraph describing an interesting story. ', 30).'</p></article></body></html>');
@@ -216,6 +237,18 @@ final class FrogFindTest extends TestCase
         self::assertSame('png', $type);
         self::assertSame(200, imagesx($result));
         self::assertSame(200, imagesy($result));
+        [$type, $result] = Image::resize($bytes, true);
+        self::assertSame('png', $type);
+        self::assertSame(120, imagesx($result));
+        self::assertSame(120, imagesy($result));
+        $source = imagecreatetruecolor(400, 100);
+        ob_start();
+        imagegif($source);
+        $bytes = ob_get_clean();
+        [$type, $result] = Image::resize($bytes, true);
+        self::assertSame('png', $type);
+        self::assertSame(160, imagesx($result));
+        self::assertSame(40, imagesy($result));
     }
 
     public function testNewsWeatherAndOptions(): void
