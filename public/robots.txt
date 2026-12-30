@@ -1,0 +1,8 @@
+User-agent: *
+Disallow: /?q=
+Disallow: /read.php
+Disallow: /image.php
+Disallow: /image_compressed.php
+Disallow: /news/
+Disallow: /weather/
+Disallow: /options/

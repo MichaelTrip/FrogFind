@@ -1,0 +1,47 @@
+services:
+  frogfind:
+    build: .
+    depends_on:
+      searxng:
+        condition: service_healthy
+    ports:
+      - "${FROGFIND_PORT:-8080}:8080"
+    environment:
+      FROGFIND_DATA_DIR: /var/lib/frogfind
+      FROGFIND_RETRO_ONLY: ${FROGFIND_RETRO_ONLY:-1}
+      FROGFIND_RETRO_ALLOW_AGENTS: ${FROGFIND_RETRO_ALLOW_AGENTS:-[]}
+      FROGFIND_SEARXNG_URL: ${FROGFIND_SEARXNG_URL-http://searxng:8080}
+      FROGFIND_USER_AGENTS: ${FROGFIND_USER_AGENTS:-}
+      FROGFIND_CACHE_TTL: ${FROGFIND_CACHE_TTL:-900}
+      FROGFIND_UPSTREAM_INTERVAL_MS: ${FROGFIND_UPSTREAM_INTERVAL_MS:-1000}
+      FROGFIND_BACKOFF_INITIAL: ${FROGFIND_BACKOFF_INITIAL:-60}
+      FROGFIND_BACKOFF_MAX: ${FROGFIND_BACKOFF_MAX:-1800}
+      FROGFIND_HTTP_TIMEOUT: ${FROGFIND_HTTP_TIMEOUT:-15}
+      FROGFIND_CONNECT_TIMEOUT: ${FROGFIND_CONNECT_TIMEOUT:-5}
+      FROGFIND_TRUSTED_PROXIES: ${FROGFIND_TRUSTED_PROXIES:-}
+      FROGFIND_LIMIT_SEARCH: ${FROGFIND_LIMIT_SEARCH:-30}
+      FROGFIND_LIMIT_READ: ${FROGFIND_LIMIT_READ:-60}
+      FROGFIND_LIMIT_IMAGE: ${FROGFIND_LIMIT_IMAGE:-120}
+      FROGFIND_LIMIT_NEWS: ${FROGFIND_LIMIT_NEWS:-30}
+      FROGFIND_LIMIT_WEATHER: ${FROGFIND_LIMIT_WEATHER:-30}
+      FROGFIND_NEWS_FEEDS: ${FROGFIND_NEWS_FEEDS:-[]}
+      FROGFIND_WEATHER_LOCATION: ${FROGFIND_WEATHER_LOCATION:-}
+    volumes:
+      - frogfind-data:/var/lib/frogfind
+    restart: unless-stopped
+  searxng:
+    build: ./docker/searxng
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+    volumes:
+      - searxng-config:/etc/searxng
+      - searxng-data:/var/cache/searxng
+    restart: unless-stopped
+volumes:
+  frogfind-data:
+  searxng-config:
+  searxng-data:

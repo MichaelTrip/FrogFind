@@ -1,0 +1,10 @@
+.git
+.github
+vendor
+data
+tests
+.DS_Store
+.php-cs-fixer.cache
+.phpunit.cache
+.env
+.env.*

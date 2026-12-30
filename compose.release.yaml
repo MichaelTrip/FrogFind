@@ -1,0 +1,8 @@
+# Use the container images published by the CI workflow.
+services:
+  frogfind:
+    build: !reset null
+    image: ${FROGFIND_IMAGE:-ghcr.io/michaeltrip/frogfind}:${FROGFIND_IMAGE_TAG:-latest}
+  searxng:
+    build: !reset null
+    image: ${FROGFIND_SEARXNG_IMAGE:-ghcr.io/michaeltrip/frogfind-searxng}:${FROGFIND_IMAGE_TAG:-latest}

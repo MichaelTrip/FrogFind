@@ -1,0 +1,124 @@
+name: CI
+on:
+  push:
+    branches:
+      - '**'
+    tags:
+      - 'v*'
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+permissions:
+  contents: read
+jobs:
+  php:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ['8.5', '8.6']
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: docker build --target base --build-arg PHP_VERSION=${{ matrix.php }} -t frogfind-ci-php .
+      - run: |
+          docker run --rm --user "$(id -u):$(id -g)" -e COMPOSER_HOME=/tmp/composer -v "$PWD:/app" frogfind-ci-php sh -c '
+            composer validate --strict &&
+            composer install --no-interaction --prefer-dist &&
+            find src public tests -name "*.php" -print0 | xargs -0 -n1 php -l &&
+            composer analyse &&
+            composer test &&
+            composer audit
+          '
+      - if: matrix.php == '8.5'
+        run: docker run --rm --user "$(id -u):$(id -g)" -e COMPOSER_HOME=/tmp/composer -v "$PWD:/app" frogfind-ci-php composer style
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@v4
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@v4
+      - name: Build FrogFind for both architectures
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          outputs: type=cacheonly
+          cache-from: type=gha,scope=frogfind
+          cache-to: type=gha,scope=frogfind,mode=max
+      - name: Build SearXNG for both architectures
+        uses: docker/build-push-action@v7
+        with:
+          context: docker/searxng
+          platforms: linux/amd64,linux/arm64
+          outputs: type=cacheonly
+          cache-from: type=gha,scope=frogfind-searxng
+          cache-to: type=gha,scope=frogfind-searxng,mode=max
+      - name: Load FrogFind for integration tests
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: frogfind:ci
+
+      - name: Load SearXNG for integration tests
+        uses: docker/build-push-action@v7
+        with:
+          context: docker/searxng
+          load: true
+          tags: frogfind-searxng:ci
+
+      - name: Start Compose stack
+        env:
+          FROGFIND_IMAGE: frogfind
+          FROGFIND_SEARXNG_IMAGE: frogfind-searxng
+          FROGFIND_IMAGE_TAG: ci
+          FROGFIND_LIMIT_READ: 1
+        run: docker compose -p frogfind-ci -f compose.yaml -f compose.release.yaml up -d --no-build --pull never --wait --wait-timeout 120
+
+      - name: Verify the internal search service and seed a cached search
+        env:
+          FROGFIND_IMAGE: frogfind
+          FROGFIND_SEARXNG_IMAGE: frogfind-searxng
+          FROGFIND_IMAGE_TAG: ci
+        run: |
+          docker compose -p frogfind-ci -f compose.yaml -f compose.release.yaml exec -T frogfind php -r '
+            require "/app/vendor/autoload.php";
+            if (file_get_contents("http://searxng:8080/healthz") !== "OK") {
+              exit(1);
+            }
+            $store = new FrogFind\Store();
+            $statement = $store->db->prepare("INSERT INTO search_cache VALUES (?, ?, ?)");
+            $statement->execute([hash("sha256", "ci-fixture"), "<p>CI cached search result</p>", time()]);
+          '
+
+      - name: Test the running application
+        run: bash tests/smoke.sh
+
+      - name: Container logs and cleanup
+        if: always()
+        env:
+          FROGFIND_IMAGE: frogfind
+          FROGFIND_SEARXNG_IMAGE: frogfind-searxng
+          FROGFIND_IMAGE_TAG: ci
+        run: |
+          docker compose -p frogfind-ci -f compose.yaml -f compose.release.yaml logs || true
+          docker compose -p frogfind-ci -f compose.yaml -f compose.release.yaml down -v
+
+  publish:
+    name: Publish to GHCR
+    needs: [php, container]
+    if: >-
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/publish.yml

@@ -1,5 +1,29 @@
 {
+    "name": "michaeltrip/frogfind",
+    "description": "A search engine and web reader for vintage computers",
+    "license": "GPL-3.0-only",
     "require": {
-        "fivefilters/readability.php": "^3.1"
-    }
+        "php": "^8.5",
+        "ext-curl": "*",
+        "ext-dom": "*",
+        "ext-gd": "*",
+        "ext-mbstring": "*",
+        "ext-pdo_sqlite": "*",
+        "ext-uri": "*",
+        "fivefilters/readability.php": "^4.1"
+    },
+    "require-dev": {
+        "friendsofphp/php-cs-fixer": "^3.0",
+        "phpstan/phpstan": "^2.1",
+        "phpunit/phpunit": "^12.0"
+    },
+    "autoload": {
+        "psr-4": {"FrogFind\\": "src/"}
+    },
+    "scripts": {
+        "test": "phpunit tests",
+        "analyse": "phpstan analyse --no-progress",
+        "style": "php-cs-fixer fix --dry-run --diff"
+    },
+    "config": {"sort-packages": true}
 }

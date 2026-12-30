@@ -6,3 +6,8 @@ composer.phar
 /vendor/
 *.spc
 .DS_Store
+
+/data/
+/.php-cs-fixer.cache
+/.phpunit.cache/
+/.env

@@ -1,0 +1,30 @@
+use_default_settings:
+  engines:
+    keep_only:
+      - brave
+      - bing
+      - google
+      - mwmbl
+server:
+  secret_key: "ultrasecretkey"
+  limiter: false
+  public_instance: false
+  image_proxy: false
+search:
+  formats:
+    - html
+    - json
+  autocomplete: ""
+  default_lang: "all"
+outgoing:
+  request_timeout: 4.0
+  max_request_timeout: 8.0
+engines:
+  - name: brave
+    disabled: false
+  - name: bing
+    disabled: false
+  - name: google
+    disabled: false
+  - name: mwmbl
+    disabled: false
