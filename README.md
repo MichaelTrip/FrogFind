@@ -31,7 +31,7 @@ FROGFIND_WEATHER_LOCATION='Amsterdam, Netherlands'
 News supports RSS and Atom at `/news/`. Weather uses Open-Meteo at
 `/weather/`, with a city or postal code search and a configurable default
 location. Open-Meteo's free public API is for non-commercial use.
-Reading preferences at `/options/` let visitors choose inline images,
+Images are shown inline by default. Reading preferences at `/options/` let visitors choose linked images,
 article pagination and text size. Preferences use an optional cookie.
 
 ## Configuration

@@ -121,7 +121,11 @@ final class Html
                         default => $tag,
                     };
                     $attributes = $tag === 'table' ? ' border="1" cellpadding="3" cellspacing="0"' : '';
+                    if ($tag === 'table' && preg_match('/(?:^|\s)infobox(?:\s|$)/', $child->getAttribute('class') ?? '')) {
+                        $attributes .= ' width="240" align="right"';
+                    }
                     if (in_array($tag, ['td', 'th'], true)) {
+                        $attributes .= ' valign="top"';
                         foreach (['colspan', 'rowspan'] as $attribute) {
                             $value = filter_var($child->getAttribute($attribute), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 1000]]);
                             if ($value !== false) {
@@ -134,7 +138,8 @@ final class Html
                     }
                     $html .= '<'.$tag.$attributes.'>'.$content.'</'.$tag.'>';
                 } else {
-                    $html .= $anchor.$content;
+                    // Inline anchors must not be nested inside existing links.
+                    $html .= $id !== null && $id !== '' && $child->closest('a') === null ? $anchor.$content : $content;
                 }
             }
         }
@@ -144,15 +149,15 @@ final class Html
     public static function headers(): void
     {
         header('Content-Type: text/html; charset=utf-8');
-        header("Content-Security-Policy: default-src 'none'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+        header("Content-Security-Policy: default-src 'none'; img-src 'self'; style-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
         header('X-Content-Type-Options: nosniff');
         header('Referrer-Policy: same-origin');
     }
 
-    public static function start(string $title): void
+    public static function start(string $title, bool $reader = false): void
     {
         self::headers();
-        echo '<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 2.0//EN">'."\n".'<html><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8"><title>'.self::escape($title).'</title></head><body>';
+        echo '<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">'."\n".'<html><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8"><title>'.self::escape($title).'</title>'.($reader ? '<link rel="stylesheet" href="/reader.css" type="text/css">' : '').'</head><body>';
     }
 
     public static function navigation(string $query = ''): void

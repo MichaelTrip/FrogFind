@@ -206,18 +206,19 @@ final class FrogFindTest extends TestCase
 
     public function testWikipediaArticleAndImageSources(): void
     {
-        $fixture = '<html><head><title>Frog - Wikipedia</title></head><body><h1 id="firstHeading">Frog</h1><div id="mw-content-text"><div class="mw-parser-output"><table class="infobox"><tr><th colspan="2">Frog</th></tr><tr><td><a href="/wiki/File:Frog.jpg"><img src="//upload.wikimedia.org/frog.jpg" width="220"></a></td><td>Amphibian</td></tr></table><p>Frogs live near water.<sup><a href="#cite_note-1">[1]</a></sup></p><h2 id="Habitat">Habitat<span class="mw-editsection">edit</span></h2><figure><img src="data:image/gif;base64,abc" data-src="/pond.png"><figcaption>A pond</figcaption></figure><img srcset="/small.jpg 1x, /large.jpg 2x"><ol><li id="cite_note-1">Reference</li></ol><div class="navbox">Navigation</div></div></div></body></html>';
+        $fixture = '<html><head><title>Frog - Wikipedia</title></head><body><h1 id="firstHeading">Frog</h1><div id="mw-content-text"><div class="mw-parser-output"><table class="infobox"><tr><th colspan="2">Frog</th></tr><tr><td><a href="/wiki/File:Frog.jpg"><img src="//upload.wikimedia.org/frog.jpg" width="220"></a></td><td>Amphibian</td></tr></table><p>Frogs live near water.<span style="display: none">Hidden metadata</span><sup><a href="#cite_note-1">[1]</a></sup></p><h2 id="Habitat">Habitat<span class="mw-editsection">edit</span></h2><figure><img src="data:image/gif;base64,abc" data-src="/pond.png"><figcaption>A pond</figcaption></figure><img srcset="/small.jpg 1x, /large.jpg 2x"><ol><li id="cite_note-1">Reference</li></ol><div class="navbox">Navigation</div></div></div></body></html>';
         [$title, $html, $images] = ArticleReader::read($fixture, 'https://en.wikipedia.org/wiki/Frog', true);
         self::assertSame('Frog', $title);
         self::assertSame(['https://upload.wikimedia.org/frog.jpg', 'https://en.wikipedia.org/pond.png', 'https://en.wikipedia.org/small.jpg'], $images);
-        self::assertStringContainsString('<table border="1"', $html);
-        self::assertStringContainsString('<th colspan="2">Frog</th>', $html);
+        self::assertStringContainsString('<table border="1" cellpadding="3" cellspacing="0" width="240" align="right">', $html);
+        self::assertStringContainsString('<th valign="top" colspan="2">Frog</th>', $html);
         self::assertStringContainsString('<h2 id="Habitat">Habitat</h2>', $html);
         self::assertStringContainsString('<p>A pond</p>', $html);
         self::assertStringContainsString('href="#cite_note-1"', $html);
         self::assertStringContainsString('size=inline', $html);
         self::assertStringNotContainsString('width="160"', $html);
         self::assertStringNotContainsString('Navigation', $html);
+        self::assertStringNotContainsString('Hidden metadata', $html);
         [, $links, $linkedImages] = ArticleReader::read($fixture, 'https://en.wikipedia.org/wiki/Frog', false);
         self::assertSame($images, $linkedImages);
         self::assertStringContainsString('/image.php?i=', $links);
@@ -259,6 +260,8 @@ final class FrogFindTest extends TestCase
         $html = Weather::render(['current' => ['temperature_2m' => 12, 'weather_code' => 0], 'daily' => ['time' => ['2026-01-01'], 'weather_code' => [0]]], 'Test City');
         self::assertStringContainsString('12 &deg;C', $html);
         self::assertSame(['country' => 'The Netherlands'], Weather::matchLocation([['country' => 'United States'], ['country' => 'The Netherlands']], 'netherlands'));
+        self::assertTrue(Options::from([])->inlineImages);
+        self::assertFalse(Options::from(['images' => '0'])->inlineImages);
         $options = Options::from(['images' => '1', 'page' => 8000, 'font' => 6]);
         self::assertTrue($options->inlineImages);
         self::assertSame(6, $options->fontSize);

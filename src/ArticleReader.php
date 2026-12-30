@@ -18,8 +18,13 @@ final class ArticleReader
             $document = HTMLDocument::createFromString($html, LIBXML_NOERROR, 'UTF-8');
             $article = $document->querySelector('#mw-content-text .mw-parser-output') ?? $document->querySelector('#mw-content-text, body.mw-parser-output');
             if ($article instanceof Element) {
-                foreach ($article->querySelectorAll('.mw-editsection, .navbox, .vertical-navbox, .mw-empty-elt, .shortdescription, .mw-indicators, .sortkey, [hidden]') as $element) {
+                foreach ($article->querySelectorAll('.mw-editsection, .navbox, .vertical-navbox, .mw-empty-elt, .shortdescription, .mw-indicators, .sortkey, [hidden], [style*="display:none" i], [style*="display: none" i]') as $element) {
                     $element->remove();
+                }
+                foreach ($article->querySelectorAll('[id]') as $element) {
+                    if (preg_match('/^mw[A-Za-z0-9_-]+$/D', $element->getAttribute('id') ?? '')) {
+                        $element->removeAttribute('id');
+                    }
                 }
                 $title = trim($document->querySelector('#firstHeading, h1')->textContent ?? '');
                 if ($title === '') {

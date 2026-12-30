@@ -10,7 +10,7 @@ use Dom\Text;
 
 final readonly class Options
 {
-    public function __construct(public bool $inlineImages = false, public int $pageBytes = 0, public int $fontSize = 4)
+    public function __construct(public bool $inlineImages = true, public int $pageBytes = 0, public int $fontSize = 4)
     {
     }
 
@@ -19,7 +19,7 @@ final readonly class Options
     {
         $page = (int) (is_scalar($values['page'] ?? null) ? $values['page'] : 0);
         $font = (int) (is_scalar($values['font'] ?? null) ? $values['font'] : 4);
-        return new self(($values['images'] ?? '') === '1', in_array($page, [0, 8000, 20000], true) ? $page : 0, in_array($font, [4, 5, 6], true) ? $font : 4);
+        return new self(($values['images'] ?? '1') === '1', in_array($page, [0, 8000, 20000], true) ? $page : 0, in_array($font, [4, 5, 6], true) ? $font : 4);
     }
 
     public static function current(): self
